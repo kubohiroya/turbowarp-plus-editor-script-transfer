@@ -10,10 +10,12 @@
 
 - `attachScriptTransfer({vm, ScratchBlocks, workspace, document, locale, canUse, onError})`: スクリプト・ワークスペースの右クリックメニューと Ctrl/Cmd+C・V を接続します。戻り値の `dispose()` で接続を解除します。
   `sharedClipboard`（`{available, latest, put, subscribe}`）を渡すと、TurboWarp Plus Editor の workspace hub など別の経路でもコピーしたスクリプトを共有します。コピーは従来どおり localStorage と BroadcastChannel にも書き、貼り付けは両者の新しい方を使います。`projectTransfer` があるときは使いません。
+- `projectTransfer`（`attachScriptTransfer` のオプション。`createProjectJSONTransfer(window, 'script')` で作る）: 同じオリジンのクリップボードではなく、OS のクリップボードとドラッグのデータでスクリプトを渡します。[Desktop の転送](#desktop-の転送)を参照してください。
 - `stageTransferMenu({vm, document, locale, Zip, deserializeBlocks, onError})`: ステージの `contextItems` と背景選択の `backdropItems` を返します。
 - `finalizeTransferMenu(items, {addonMessages})`: GUIのアドオンがメニューを作った後に呼びます。ホストの貼り付けと同名の項目を統一し、ブロックのメニューを、何に対する操作かでまとめます。順番は「このブロック（切り取り・コピー・複製・切り替え・コメント・ブレークポイント・ヘルプ）→ ここから下のブロック（コピー・複製）→ このスクリプト（コピー・複製・ファイルに保存・下を空けて整列・折りたたみ・個別の画面）→ 選択したスクリプト → この関数（関数の定義を表示・編集）→ この変数 → 役割の分からない項目」で、対象が変わる所にだけ仕切りを入れます。項目名は「このブロックを〜」「ここから下のブロックを〜」「このスクリプトを〜」のように対象を示します。一番上のブロックでは「ここから下」を「このスクリプト」に、一番下のブロックでは「このブロック」にまとめます。「このブロックを切り取り」と同じブロックを消す「削除」は、切り取りがあるときは外します。切り替え先のブロックや変数は `twPlusSubmenu` を持つ1項目にまとめ、ホストがサブメニューとして描きます。ほかのパッケージは `_twPlusMenuRole`（`breakpoint`・`fold`・`lock`・`scriptEditor`・`scriptRelations`・`deleteSelection`・`showFunction`・`switchVariableChoice` など）で項目の役割を伝えます。`addonMessages` はGUIのアドオンの文言で、editor-devtools・block-switching・blocks2image の項目を見分けるのに使います。項目にはホストがアイコンを描くための `twPlusMenuIcon` を付けます。
 - `pasteLabel(script, locale)` / `summarizeScript(script)`: 背景メニューの貼り付けの項目名に、クリップボードの中身を出します（「貼り付け：2つのスクリプト（計10個のブロック）」）。スクリプトの数は一番上のブロックの数、ブロックの数は影のブロックを除いた数です。同じオリジンのクリップボードはメニューを開いた時点で読み（`peek()`）、Desktop の OS クリップボードは、ウィンドウが前に出たときと、コピー・貼り付けのたびに読み直した内容を出します。中身が分からないときは「貼り付け」のままです。
 - `exportScript(vm, target, rootId)` / `importScript(vm, target, payload, options)` / `parseScript(text)`: 共通の書式・依存収集・読み込みです。
+- `importScriptWithReceipt(vm, target, payload, {position, canCommit})`: `importScript` と同じ読み込みで、VM の取り込みの受領を返します。`canCommit()` が false のとき、または対象がなくなったときは `null` です。VM が `shareBlocksToTargetWithReceipt` を持つ必要があります。
 - `exportStage(vm, stage, {Zip})` / `importStage(vm, buffer, {Zip, deserializeBlocks})`: ステージのZIPを扱います。
 
 ホストは起動時に `twPlusScriptTransfer=1` が指定された場合だけ接続します。パッケージ自体は機能を自動的に接続しません。
@@ -48,6 +50,18 @@ UTF-8 JSONです。
 対応ブラウザのAsync Clipboard APIへ `web application/x.turbowarp.blocks3+json` と `text/plain` のscratchblocks記法を一緒に書きます。OSの許可がない場合やcustom MIME非対応の場合にも、同じオリジンの転送は使えます。custom MIME非対応時はテキストだけを書ける場合があります。別オリジンのJSON読み取りにはcustom MIMEの対応と読み取り許可が必要です。
 
 テキストは表示中のブロックのラベル、ドロップダウン、数値・文字列入力とCブロックの入れ子から生成します。拡張機能の独自アイコンや独自の構文の完全なテキスト再現は保証しません。入力欄・モーダル内のCtrl/Cmd+C・Vは横取りしません。
+
+## Desktop の転送
+
+TurboWarp Plus Desktop のように、ウィンドウ同士がオリジンを共有しないホストでは、`attachScriptTransfer` に `projectTransfer` を渡します。`createProjectJSONTransfer(window, kind)` で作ります。`kind` は `'script'`・`'yaml'`・`'costume'`・`'sound'` です。
+
+- コピーと貼り付けは OS のクリップボード（スクリプトは `web application/x.turbowarp.blocks3+json` と、読めるテキスト）を使います。プロセス内のコピーは持たず、`sharedClipboard` は使いません。
+- ワークスペースの右下に「選択したスクリプトをドラッグ」のボタンが出ます。これを別のウィンドウへドラッグすると選択中のスクリプトを渡せ、ワークスペースへドロップすると読み込みます。形式が合う JSON だけを受け取り、ファイルのドロップは受け付けません。
+- 8 MiB を超える内容は拒否します。
+
+`createAssetTransferPanel(vm, 'costume' | 'sound', locale, port)` は、コスチュームと音を同じ方法で渡します。`mount(root, surface)` が「素材をコピー」「素材を貼り付け」「ドラッグを準備」「素材をドラッグ」「準備を取り消す」のボタンを `root` に描き、`surface` へのドロップを受けます。選択中のコスチュームや音が変わったら `remember(target, item)` を呼びます。素材のバイト列はクリップボードに載せません。ホストの `port`（`stage(kind, bytes)`・`read(transferId, reference)`・`discard(transferId)`）が保持し、中身には大きさと SHA-256 を持つ参照を載せます。コスチュームは `svg`・`png`・`jpg`・`jpeg`、音は `wav`・`mp3`、32 MiB までです。読み取れなかった素材は貼り付けた後に取り除きます。
+
+`blockMenuLabels(locale)` は、`finalizeTransferMenu` が使うブロックのメニューの文言を返します。独自にメニューを作るホスト向けです。
 
 ## `.stage3`
 
