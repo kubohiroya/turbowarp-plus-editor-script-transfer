@@ -10,10 +10,12 @@ Specifications and task tracking: [Editor #93](https://github.com/kubohiroya/tur
 
 - `attachScriptTransfer({vm, ScratchBlocks, workspace, document, locale, canUse, onError})`: attaches script/workspace context menus and Ctrl/Cmd+C/V. Call the returned `dispose()` to detach them.
   Pass `sharedClipboard` (`{available, latest, put, subscribe}`) to also share copied scripts through another channel, such as TurboWarp Plus Editor's workspace hub. A copy is still written to localStorage and the BroadcastChannel, and a paste takes the newer of the two. It is not used with `projectTransfer`.
+- `projectTransfer` (an option of `attachScriptTransfer`, built with `createProjectJSONTransfer(window, 'script')`): moves scripts through the OS clipboard and drag data instead of the same-origin clipboard. See [Desktop transfer](#desktop-transfer).
 - `stageTransferMenu({vm, document, locale, Zip, deserializeBlocks, onError})`: returns stage `contextItems` and backdrop-picker `backdropItems`.
 - `finalizeTransferMenu(items, {addonMessages})`: call after GUI addons have added their menu items. It resolves duplicate paste commands and groups a block menu by what each item acts on: this block (cut, copy, duplicate, switch, comment, breakpoint, help), the blocks from here down (copy, duplicate), this script (copy, duplicate, save to file, tidy up leaving room below, fold, lock changes, separate views), the selected scripts, the function (show function definition, edit), the variable, then items with no known role. A divider goes only where the target changes, and labels name the target (“this block”, “blocks from here down”, “this script”). From the top block “from here down” becomes this script, and from the last block it becomes this block. Delete, which removes the same blocks as “Cut This Block”, is left out while the cut is offered. Blocks and variables to switch to become one item with `twPlusSubmenu`, which the host draws as a submenu. Other packages name their items with `_twPlusMenuRole` (`breakpoint`, `fold`, `lock`, `scriptEditor`, `scriptRelations`, `deleteSelection`, `showFunction`, `switchVariableChoice`, …). `addonMessages` are the GUI's addon strings, used to find editor-devtools, block-switching and blocks2image items. Items carry `twPlusMenuIcon` for the host's icons.
 - `pasteLabel(script, locale)` / `summarizeScript(script)`: the background menu's paste item names what the clipboard holds ("Paste: 2 scripts (10 blocks in all)"): the top-level stacks and every block that is not a shadow. The same-origin clipboard is read as the menu opens (`peek()`); Desktop's OS clipboard is read again whenever the window comes to the front and after each copy and paste. Without a known script the label stays "Paste".
 - `exportScript(vm, target, rootId)` / `importScript(vm, target, payload, options)` / `parseScript(text)`: shared format, dependency collection, and import operations.
+- `importScriptWithReceipt(vm, target, payload, {position, canCommit})`: like `importScript`, but resolves to the VM's import receipt, or `null` when `canCommit()` returns false or the target is gone. It needs a VM that provides `shareBlocksToTargetWithReceipt`.
 - `exportStage(vm, stage, {Zip})` / `importStage(vm, buffer, {Zip, deserializeBlocks})`: stage ZIP operations.
 
 The Editor host attaches these functions only when `twPlusScriptTransfer=1` is present at startup. The package does not attach itself automatically.
@@ -48,6 +50,18 @@ Same-origin windows use both BroadcastChannel and localStorage. A window opened 
 On supported browsers, the Async Clipboard API writes both `web application/x.turbowarp.blocks3+json` and readable scratchblocks `text/plain`. Same-origin transfer remains available when OS clipboard access is denied or custom MIME types are unsupported. Browsers without custom MIME support may still receive plain text. Reading JSON across origins requires custom MIME support and clipboard read permission.
 
 Text is generated from the displayed block labels, dropdowns, numeric/string inputs, and nested C blocks. Complete text reproduction of extension-specific icons and syntax is not guaranteed. Ctrl/Cmd+C/V in input fields and dialogs is left to the native controls.
+
+## Desktop transfer
+
+For a host whose windows do not share an origin, such as TurboWarp Plus Desktop, pass `projectTransfer` to `attachScriptTransfer`. Build it with `createProjectJSONTransfer(window, kind)`, where `kind` is `'script'`, `'yaml'`, `'costume'` or `'sound'`.
+
+- Copy and paste use the OS clipboard (`web application/x.turbowarp.blocks3+json` for scripts, plus readable text). There is no process-local copy, and the `sharedClipboard` option is ignored.
+- A "Drag selected script" button (「選択したスクリプトをドラッグ」) appears at the bottom right of the workspace. Drag it to move the selected script into another window; dropping a script on the workspace imports it. A drop is accepted only for a JSON payload of the matching format, and never for files.
+- A payload over 8 MiB is refused.
+
+`createAssetTransferPanel(vm, 'costume' | 'sound', locale, port)` does the same for costumes and sounds. `mount(root, surface)` draws "Copy asset", "Paste asset", "Prepare asset drag", "Drag asset" and "Cancel asset drag" buttons in `root` and accepts drops on `surface`; call `remember(target, item)` when the selected costume or sound changes. The asset bytes do not travel in the clipboard: the host's `port` (`stage(kind, bytes)`, `read(transferId, reference)`, `discard(transferId)`) holds them and the payload carries a reference with the size and SHA-256. Costumes accept `svg`, `png`, `jpg` and `jpeg`, sounds `wav` and `mp3`, up to 32 MiB. A pasted asset that cannot be decoded is removed again.
+
+`blockMenuLabels(locale)` returns the block menu labels that `finalizeTransferMenu` uses, for hosts that build their own menu.
 
 ## `.stage3`
 
