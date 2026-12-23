@@ -1,4 +1,6 @@
-# TurboWarp Script Transfer
+# TurboWarp Plus Editor Script Transfer
+
+Previously published as `@kubohiroya/turbowarp-script-transfer`. Use `@kubohiroya/turbowarp-plus-editor-script-transfer` for new installations and upgrades.
 
 English | [日本語](README.ja.md)
 
@@ -6,7 +8,7 @@ English | [日本語](README.ja.md)
 <img src=".github/readme/figure.en.png" alt="The context menu of a script, with Copy This Script and Save This Script to File… for moving scripts between windows and projects" width="384">
 <!-- /readme-figure -->
 
-`@kubohiroya/turbowarp-script-transfer` provides script file transfer, copying and pasting between editor windows, and stage file transfer. It does not import GUI internals: the host supplies its VM, ScratchBlocks, workspace, Document, JSZip, and the VM's `deserializeBlocks` function.
+`@kubohiroya/turbowarp-plus-editor-script-transfer` provides script file transfer, copying and pasting between editor windows, and stage file transfer. It does not import GUI internals: the host supplies its VM, ScratchBlocks, workspace, Document, JSZip, and the VM's `deserializeBlocks` function.
 
 Specifications and task tracking: [Editor #93](https://github.com/kubohiroya/turbowarp-plus-editor/issues/93), [#94](https://github.com/kubohiroya/turbowarp-plus-editor/issues/94), and [#95](https://github.com/kubohiroya/turbowarp-plus-editor/issues/95).
 

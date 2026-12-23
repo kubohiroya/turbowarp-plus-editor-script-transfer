@@ -1,6 +1,6 @@
 {
-  "name": "@kubohiroya/turbowarp-script-transfer",
-  "version": "0.4.2",
+  "name": "@kubohiroya/turbowarp-plus-editor-script-transfer",
+  "version": "0.4.3",
   "type": "module",
   "license": "MPL-2.0",
   "exports": {
@@ -22,7 +22,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/kubohiroya/turbowarp-script-transfer.git"
+    "url": "git+https://github.com/kubohiroya/turbowarp-plus-editor-script-transfer.git"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
