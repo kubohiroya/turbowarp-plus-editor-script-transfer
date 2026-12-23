@@ -1,4 +1,6 @@
-# TurboWarp Script Transfer
+# TurboWarp Plus Editor Script Transfer
+
+旧 npm 名は `@kubohiroya/turbowarp-script-transfer` です。新規導入と更新には `@kubohiroya/turbowarp-plus-editor-script-transfer` を使用してください。
 
 [English](README.md) | 日本語
 
@@ -6,7 +8,7 @@
 <img src=".github/readme/figure.ja.png" alt="スクリプトの右クリックメニュー。ウィンドウや作品の間でスクリプトを移す「このスクリプトをコピー」「ファイルに保存」" width="376">
 <!-- /readme-figure -->
 
-`@kubohiroya/turbowarp-script-transfer` は、スクリプト単位のファイル転送・ウィンドウ間のコピーと貼り付け・ステージ単位のファイル転送を実装するパッケージです。GUI内部のモジュールには依存せず、VM・ScratchBlocks・ワークスペース・Document・JSZip・VMの `deserializeBlocks` を呼び出し側から受け取ります。
+`@kubohiroya/turbowarp-plus-editor-script-transfer` は、スクリプト単位のファイル転送・ウィンドウ間のコピーと貼り付け・ステージ単位のファイル転送を実装するパッケージです。GUI内部のモジュールには依存せず、VM・ScratchBlocks・ワークスペース・Document・JSZip・VMの `deserializeBlocks` を呼び出し側から受け取ります。
 
 関連仕様: [Editor #93](https://github.com/kubohiroya/turbowarp-plus-editor/issues/93)、[#94](https://github.com/kubohiroya/turbowarp-plus-editor/issues/94)、[#95](https://github.com/kubohiroya/turbowarp-plus-editor/issues/95)。タスク管理はこれらのIssueで行います。
 
