@@ -5,32 +5,38 @@ import type {MenuItem} from './types.js';
 /** The labels a block menu shows, each naming what the item acts on. */
 export function blockMenuLabels (locale = 'en') {
     return String(locale).startsWith('ja') ? {
-        cutBlock: 'このブロックを切り取り', copyBlock: 'このブロックをコピー', duplicateBlock: 'このブロックを複製',
-        switchBlock: 'このブロックを切り替え', addComment: 'このブロックにコメントを追加',
-        removeComment: 'このブロックのコメントを削除', help: 'このブロックのヘルプ', deleteBlock: 'このブロックを削除',
-        svgBlock: 'このブロックをSVG画像で保存', pngBlock: 'このブロックをPNG画像で保存',
+        cutBlock: 'ブロックを切り取り', copyBlock: 'ブロックをコピー', duplicateBlock: 'ブロックを複製',
+        switchBlock: 'ブロックを切り替え', addComment: 'コメントを追加',
+        removeComment: 'コメントを削除', help: 'ブロックのヘルプ', deleteBlock: 'ブロックを削除',
+        svgBlock: 'ブロックをSVG画像で保存', pngBlock: 'ブロックをPNG画像で保存',
+        below: 'ここから下', script: 'スクリプト全体',
+        copy: 'コピー', duplicate: '複製', save: 'ファイルに保存…', svg: 'SVG画像で保存', png: 'PNG画像で保存',
         copyBelow: 'ここから下のブロックをコピー', duplicateBelow: 'ここから下のブロックを複製',
         svgBelow: 'ここから下のブロックをSVG画像で保存', pngBelow: 'ここから下のブロックをPNG画像で保存',
         copyScript: 'このスクリプトをコピー', duplicateScript: 'このスクリプトを複製',
         saveScript: 'このスクリプトをファイルに保存…',
         svgScript: 'このスクリプトをSVG画像で保存', pngScript: 'このスクリプトをPNG画像で保存',
-        space: 'このスクリプトの下を空けて整列',
-        showDefinition: '関数の定義を表示', editFunction: 'この関数を編集',
+        space: '下を空けて整列', fold: '折りたたむ', expand: '折りたたみを解除', lock: '変更をロック', unlock: 'ロックを解除',
+        scriptEditor: '分割ペインで編集', scriptRelations: '呼び出し関係を開く',
+        showDefinition: '関数の定義を表示', showFunction: '定義を分割ペインで開く', editFunction: '関数を編集…',
         toReporter: 'この関数を値ブロックにする', toStatement: 'この関数を命令ブロックにする',
         switchVariable: 'この変数を切り替え', switchList: 'このリストを切り替え',
         swapVariable: 'この変数をスプライト内で一括置き換え…', swapList: 'このリストをスプライト内で一括置き換え…'
     } : {
-        cutBlock: 'Cut This Block', copyBlock: 'Copy This Block', duplicateBlock: 'Duplicate This Block',
-        switchBlock: 'Switch This Block', addComment: 'Add Comment to This Block',
-        removeComment: 'Remove Comment from This Block', help: 'Help for This Block', deleteBlock: 'Delete This Block',
-        svgBlock: 'Save This Block as SVG', pngBlock: 'Save This Block as PNG',
+        cutBlock: 'Cut Block', copyBlock: 'Copy Block', duplicateBlock: 'Duplicate Block',
+        switchBlock: 'Switch Block', addComment: 'Add Comment',
+        removeComment: 'Remove Comment', help: 'Block Help', deleteBlock: 'Delete Block',
+        svgBlock: 'Save Block as SVG', pngBlock: 'Save Block as PNG',
+        below: 'From Here Down', script: 'Entire Script',
+        copy: 'Copy', duplicate: 'Duplicate', save: 'Save to File…', svg: 'Save as SVG', png: 'Save as PNG',
         copyBelow: 'Copy Blocks From Here Down', duplicateBelow: 'Duplicate Blocks From Here Down',
         svgBelow: 'Save Blocks From Here Down as SVG', pngBelow: 'Save Blocks From Here Down as PNG',
         copyScript: 'Copy This Script', duplicateScript: 'Duplicate This Script',
         saveScript: 'Save This Script to File…',
         svgScript: 'Save This Script as SVG', pngScript: 'Save This Script as PNG',
-        space: 'Tidy Up, Leaving Room Below This Script',
-        showDefinition: 'Show Function Definition', editFunction: 'Edit This Function',
+        space: 'Leave Space Below', fold: 'Collapse', expand: 'Expand', lock: 'Lock Changes', unlock: 'Unlock Changes',
+        scriptEditor: 'Edit in Split Pane', scriptRelations: 'Open Relationships',
+        showDefinition: 'Show Function Definition', showFunction: 'Open Definition in Split Pane', editFunction: 'Edit Function…',
         toReporter: 'Change This Function to a Reporter', toStatement: 'Change This Function to a Stack Block',
         switchVariable: 'Switch This Variable', switchList: 'Switch This List',
         swapVariable: 'Replace This Variable Throughout the Sprite…', swapList: 'Replace This List Throughout the Sprite…'
@@ -47,21 +53,6 @@ export interface MenuBlockPlace {
     type?: string;
 }
 
-/**
- * What each item acts on, in the order the menu shows them. Packages that add items to a block
- * menu name them with one of these roles in `_twPlusMenuRole`. Choices of another block or
- * variable take `switchBlockChoice` or `switchVariableChoice` and are gathered into a submenu.
- */
-const groups: string[][] = [
-    ['cutBlock', 'copyBlock', 'duplicateBlock', 'switchBlock', 'comment', 'breakpoint', 'svgBlock', 'pngBlock', 'help'],
-    ['copyBelow', 'duplicateBelow', 'svgBelow', 'pngBelow'],
-    ['copyScript', 'duplicateScript', 'saveScript', 'svgScript', 'pngScript', 'space', 'fold', 'lock', 'scriptEditor', 'scriptRelations'],
-    ['deleteSelection'],
-    ['showDefinition', 'editFunction', 'functionShape'],
-    ['switchVariable', 'swapVariable']
-];
-const order = groups.flat();
-
 const coreMessages: [string, string][] = [
     ['EDIT_PROCEDURE', 'editFunction'], ['ADD_COMMENT', 'addComment'], ['REMOVE_COMMENT', 'removeComment'],
     ['DUPLICATE', 'duplicateBelow'], ['DELETE_BLOCK', 'delete'], ['DELETE_X_BLOCKS', 'delete'],
@@ -77,13 +68,38 @@ const addonRoles: [string, string][] = [
 const slots: Record<string, string> = {addComment: 'comment', removeComment: 'comment',
     toReporter: 'functionShape', toStatement: 'functionShape', showFunction: 'showDefinition'};
 
+function slotOf (role: string, item: MenuItem) {
+    // A shortcut may itself have multiple destinations. Keep it separate from the full lists.
+    if (role === 'scriptRelations') {
+        if (item.twPlusMenuIcon === 'locate') return 'jump';
+        if (item.twPlusSubmenu?.length) return 'links';
+    }
+    return slots[role] ?? role;
+}
+
+function sections<T extends MenuItem> (...groups: T[][]): T[] {
+    const result: T[] = [];
+    for (const group of groups) {
+        group.forEach((item, index) => {
+            item.separator = result.length > 0 && index === 0;
+            result.push(item);
+        });
+    }
+    return result;
+}
+
+function submenu<T extends MenuItem> (text: string, entries: T[], icon?: string): T[] {
+    return entries.length ? [{text, enabled: true, callback () {}, twPlusMenuIcon: icon,
+        twPlusSubmenu: entries} as MenuItem as T] : [];
+}
+
 const icons: Record<string, string> = {
     cutBlock: 'cut', copyBlock: 'copy', copyBelow: 'copy', copyScript: 'copy',
     duplicateBlock: 'duplicate', duplicateBelow: 'duplicate', duplicateScript: 'duplicate',
     switchBlock: 'switch', switchVariable: 'switch', swapVariable: 'switch', toReporter: 'switch', toStatement: 'switch',
     addComment: 'addComment', removeComment: 'removeComment', help: 'help', delete: 'delete',
     svgBlock: 'export', pngBlock: 'export', svgBelow: 'export', pngBelow: 'export', svgScript: 'export', pngScript: 'export',
-    saveScript: 'export', space: 'space', showDefinition: 'locate', showFunction: 'locate', editFunction: 'edit'
+    saveScript: 'export', space: 'space', showDefinition: 'locate', showFunction: 'paletteVertical', editFunction: 'edit'
 };
 
 const matches = (text: string, message: unknown, placeholder = '%1') => {
@@ -125,13 +141,8 @@ function placeRole (role: string, place: MenuBlockPlace): string | undefined {
 }
 
 /**
- * Put a block menu in groups by what each item acts on: this block, the blocks from here down,
- * this script, the selected scripts, the function, the variable, then items this package does
- * not know. A divider separates the groups and nothing else. Each item is named for what it acts
- * on, and the choices of another block or variable become one item with `twPlusSubmenu`, which
- * the host draws as a submenu. Deleting this block is left out while cutting it, which removes
- * the same blocks, is offered. A menu without this package's block items (a workspace or palette
- * menu) is left as it is.
+ * Keep block edits and direct navigation at the root. Group the wider scopes only once,
+ * leaving the relationship lists at the root so their actions stay within three levels.
  */
 export function orderBlockMenu<T extends MenuItem> (items: T[], addonMessages: Record<string, unknown> = {}): T[] {
     const owner = items.find(item => item._twPlusMenuLabels);
@@ -139,52 +150,60 @@ export function orderBlockMenu<T extends MenuItem> (items: T[], addonMessages: R
     const labels = owner._twPlusMenuLabels as MenuLocaleLabels;
     const place = (owner._twPlusMenuBlock ?? {top: false, last: false}) as MenuBlockPlace;
     const lists = addonMessages['editor-devtools/lists'];
-    const placed: {item: T; slot: string}[] = [];
-    const choices = {switchBlockChoice: [] as T[], switchVariableChoice: [] as T[]};
+    const placed = new Map<string, T[]>();
+    const take = (...keys: string[]) => keys.flatMap(key => {
+        const entries = placed.get(key) ?? [];
+        placed.delete(key);
+        return entries;
+    });
     const others: T[] = [];
     let deletion: T | undefined;
     for (const item of items) {
         const found = roleOf(item, addonMessages, place);
-        if (found === 'switchBlockChoice' || found === 'switchVariableChoice') choices[found].push(item);
-        else if (found === 'delete') deletion = item;
-        else if (!found) others.push(item);
-        else {
-            const role = placeRole(found, place);
-            if (!role) continue;
-            const slot = slots[role] ?? role;
-            // The host's own way to a definition takes the place of Blockly's, under one label.
-            const shown = placed.findIndex(entry => entry.slot === 'showDefinition');
-            if (slot === 'showDefinition' && shown >= 0) {
-                if (role !== 'showFunction') continue;
-                placed.splice(shown, 1);
-            }
-            const label = role === 'swapVariable' ?
-                (typeof lists === 'string' && lists && item.text.includes(lists) ? labels.swapList : labels.swapVariable) :
-                labels[(role === 'showFunction' ? 'showDefinition' : role) as keyof MenuLocaleLabels];
-            if (label) item.text = label;
-            item.twPlusMenuIcon ??= icons[role];
-            placed.push({item, slot});
+        if (!found) {
+            others.push(item);
+            continue;
         }
+        if (found === 'delete') {
+            deletion = item;
+            continue;
+        }
+        const role = placeRole(found, place);
+        if (!role) continue;
+        const slot = slotOf(role, item);
+        if (slot === 'showDefinition' && placed.has(slot)) {
+            if (role !== 'showFunction') continue;
+            placed.delete(slot);
+        }
+        const key = role === 'swapVariable' && typeof lists === 'string' && lists && item.text.includes(lists) ? 'swapList' :
+            role === 'fold' && item.twPlusMenuIcon === 'expand' ? 'expand' :
+            role === 'lock' && item.twPlusMenuIcon === 'unlock' ? 'unlock' :
+            role === 'scriptRelations' ? slot : role.replace(/(Below|Script)$/, '');
+        if (Object.hasOwn(labels, key)) item.text = labels[key as keyof MenuLocaleLabels];
+        if (role === 'scriptEditor') item.twPlusMenuIcon = 'paletteVertical';
+        else item.twPlusMenuIcon ??= icons[role];
+        if (!placed.has(slot)) placed.set(slot, []);
+        placed.get(slot)!.push(item);
     }
-    const submenu = (entries: T[], text: string, slot: string) => {
-        if (!entries.length) return;
-        for (const entry of entries) entry.separator = false;
-        placed.push({slot, item: {text, enabled: true, callback () {}, twPlusMenuIcon: 'switch', twPlusSubmenu: entries} as MenuItem as T});
-    };
-    submenu(choices.switchBlockChoice, labels.switchBlock, 'switchBlock');
-    const variables = choices.switchVariableChoice;
-    submenu(variables, variables.some(entry => entry._twPlusMenuKind === 'list') ? labels.switchList : labels.switchVariable,
-        'switchVariable');
-    placed.sort((a, b) => order.indexOf(a.slot) - order.indexOf(b.slot));
-    const sections = [...placed.map(({item, slot}) => ({item, section: groups.findIndex(group => group.includes(slot))})),
-        ...others.map(item => ({item, section: groups.length}))];
-    if (deletion && !placed.some(entry => entry.slot === 'cutBlock')) {
+    const variables = take('switchVariableChoice');
+    const variableLabel = variables.some(entry => entry._twPlusMenuKind === 'list') ? labels.switchList : labels.switchVariable;
+    const hasCut = placed.has('cutBlock');
+    const block = [...take('cutBlock', 'copyBlock', 'duplicateBlock', 'switchBlock'),
+        ...submenu(labels.switchBlock, sections(take('switchBlockChoice')), 'switch'),
+        ...take('comment', 'breakpoint', 'svgBlock', 'pngBlock', 'help')];
+    const direct = take('jump', 'showDefinition', 'editFunction', 'functionShape');
+    const variable = [...take('switchVariable'), ...submenu(variableLabel, sections(variables), 'switch'), ...take('swapVariable')];
+    const below = sections(take('copyBelow', 'duplicateBelow', 'svgBelow', 'pngBelow'));
+    const script = sections(take('copyScript', 'duplicateScript', 'saveScript', 'svgScript', 'pngScript'),
+        take('space', 'fold', 'lock'), take('scriptEditor', 'scriptRelations'));
+    const ranges = [...submenu(labels.below, below, 'below'), ...submenu(labels.script, script, 'script')];
+    const links = take('links');
+    const removal = take('deleteSelection');
+    if (deletion && !hasCut) {
         deletion.text = labels.deleteBlock;
         deletion.twPlusMenuIcon ??= icons.delete;
-        sections.push({item: deletion, section: groups.length + 1});
+        removal.unshift(deletion);
     }
-    return sections.map(({item, section}, index) => {
-        item.separator = index > 0 && section !== sections[index - 1].section;
-        return item;
-    });
+    for (const entries of placed.values()) others.push(...entries);
+    return sections(block, direct, variable, ranges, links, others, removal);
 }

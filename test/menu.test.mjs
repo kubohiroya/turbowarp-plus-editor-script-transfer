@@ -27,35 +27,34 @@ const blockMenu = (core, place = middle, extra = []) => {
 };
 const shown = items => items.map(({text, separator}) => separator ? `--- ${text}` : text);
 
+const child = (items, label) => items.find(entry => entry.text === label).twPlusSubmenu;
+
 test('a block in the middle of a script groups this block, from here down, and this script', () => {
     const items = finalizeTransferMenu(blockMenu(['複製', 'コメントを追加', '3 個のブロックを削除']), {addonMessages});
     assert.deepEqual(shown(items), [
-        'このブロックを切り取り', 'このブロックをコピー', 'このブロックにコメントを追加',
-        '--- ここから下のブロックをコピー', 'ここから下のブロックを複製',
-        '--- このスクリプトをコピー', 'このスクリプトをファイルに保存…', 'このスクリプトの下を空けて整列'
+        'ブロックを切り取り', 'ブロックをコピー', 'コメントを追加', '--- ここから下', 'スクリプト全体'
     ]);
-    assert.deepEqual(items.map(entry => entry.twPlusMenuIcon),
-        ['cut', 'copy', 'addComment', 'copy', 'duplicate', 'copy', 'export', 'space']);
+    assert.deepEqual(shown(child(items, 'ここから下')), ['コピー', '複製']);
+    assert.deepEqual(shown(child(items, 'スクリプト全体')), ['コピー', 'ファイルに保存…', '--- 下を空けて整列']);
+    assert.deepEqual(items.map(entry => entry.twPlusMenuIcon), ['cut', 'copy', 'addComment', 'below', 'script']);
 });
 
 test('cutting this block replaces deleting it, which stays only without the cut', () => {
     const menu = blockMenu(['ブロックを削除']).filter(entry => entry.text !== 'ブロックを切り取り');
-    assert.equal(shown(finalizeTransferMenu(menu, {addonMessages})).at(-1), '--- このブロックを削除');
+    assert.equal(shown(finalizeTransferMenu(menu, {addonMessages})).at(-1), '--- ブロックを削除');
 });
 
 test('from the top of a script, from here down is the script', () => {
     const items = finalizeTransferMenu(blockMenu(['複製', 'ブロックを削除'], {top: true, last: false}), {addonMessages});
-    assert.deepEqual(shown(items), [
-        'このブロックを切り取り', 'このブロックをコピー',
-        '--- このスクリプトをコピー', 'このスクリプトを複製', 'このスクリプトをファイルに保存…', 'このスクリプトの下を空けて整列'
-    ]);
+    assert.deepEqual(shown(items), ['ブロックを切り取り', 'ブロックをコピー', '--- スクリプト全体']);
+    assert.deepEqual(shown(child(items, 'スクリプト全体')), ['コピー', '複製', 'ファイルに保存…', '--- 下を空けて整列']);
 });
 
 test('at the end of a script, from here down is this block', () => {
     const extra = [item('ブロックをSVGとして出力', {separator: true})];
     const items = finalizeTransferMenu(blockMenu(['複製'], {top: false, last: true}, extra), {addonMessages});
     assert.deepEqual(shown(items).slice(0, 4),
-        ['このブロックを切り取り', 'このブロックをコピー', 'このブロックを複製', 'このブロックをSVG画像で保存']);
+        ['ブロックを切り取り', 'ブロックをコピー', 'ブロックを複製', 'ブロックをSVG画像で保存']);
     assert.ok(!shown(items).some(text => text.includes('ここから下')));
 });
 
@@ -63,10 +62,10 @@ test('other blocks to switch to become one submenu of this block', () => {
     const extra = [item('−', {separator: true}), item('×')];
     const items = finalizeTransferMenu(blockMenu(['コメントを追加'], middle, extra), {addonMessages});
     const switching = items.find(entry => entry.twPlusSubmenu);
-    assert.equal(switching.text, 'このブロックを切り替え');
+    assert.equal(switching.text, 'ブロックを切り替え');
     assert.deepEqual(shown(switching.twPlusSubmenu), ['−', '×']);
     assert.deepEqual(shown(items).slice(0, 4),
-        ['このブロックを切り取り', 'このブロックをコピー', 'このブロックを切り替え', 'このブロックにコメントを追加']);
+        ['ブロックを切り取り', 'ブロックをコピー', 'ブロックを切り替え', 'コメントを追加']);
 });
 
 test('the arguments of a function to switch to become a submenu by their names', () => {
@@ -76,42 +75,50 @@ test('the arguments of a function to switch to become a submenu by their names',
     assert.deepEqual(shown(items.find(entry => entry.twPlusSubmenu).twPlusSubmenu), ['x', 'y']);
 });
 
-test('function items gather after the scripts, and the host definition replaces Blockly’s under one label', () => {
+test('direct actions precede ranges and the host split pane replaces the native definition', () => {
     const extra = [item('この関数を表示', {_twPlusMenuRole: 'showFunction'})];
     const items = finalizeTransferMenu(blockMenu(['定義へ移動', '編集', 'ヘルプ'], middle, extra), {addonMessages});
-    assert.deepEqual(shown(items).slice(-2), ['--- 関数の定義を表示', 'この関数を編集']);
-    assert.equal(items.filter(entry => entry.text === '関数の定義を表示').length, 1);
-    assert.equal(items.find(entry => entry.text === '関数の定義を表示'), extra[0]);
-    assert.ok(shown(items).includes('このブロックのヘルプ'));
+    assert.deepEqual(shown(items).slice(-4), ['--- 定義を分割ペインで開く', '関数を編集…', '--- ここから下', 'スクリプト全体']);
+    assert.equal(items.find(entry => entry.text === '定義を分割ペインで開く'), extra[0]);
+    assert.ok(!shown(items).some(label => label.includes('関数の定義を表示')));
+    assert.ok(shown(items).includes('ブロックのヘルプ'));
 });
 
-test('items of other packages join the group their role names', () => {
+test('direct navigation, relationship lists and selected deletion stay at the root', () => {
+    const role = (_twPlusMenuRole, text, extra = {}) => item(text, {_twPlusMenuRole, ...extra});
+    const choices = [item('1'), item('2')];
+    const jump = role('scriptRelations', 'ジャンプ', {twPlusMenuIcon: 'locate', twPlusSubmenu: choices});
+    const links = role('scriptRelations', '一覧', {twPlusMenuIcon: 'calls', twPlusSubmenu: choices});
     const extra = [
-        item('選択した2個のスクリプトを削除', {_twPlusMenuRole: 'deleteSelection'}),
-        item('このブロックにブレークポイントを設定', {_twPlusMenuRole: 'breakpoint'}),
-        item('このスクリプトを折りたたむ', {_twPlusMenuRole: 'fold'}),
-        item('このスクリプトを個別の画面で編集する', {_twPlusMenuRole: 'scriptEditor'})
+        role('deleteSelection', '選択した2本を削除'), role('breakpoint', 'ブレークポイントを設定'),
+        role('fold', 'fold'), role('scriptEditor', 'edit'), role('lock', 'lock'),
+        links, role('scriptRelations', 'graph'), jump, role('unknown', 'アドオン')
     ];
-    assert.deepEqual(shown(finalizeTransferMenu(blockMenu([], middle, extra), {addonMessages})), [
-        'このブロックを切り取り', 'このブロックをコピー', 'このブロックにブレークポイントを設定',
-        '--- ここから下のブロックをコピー',
-        '--- このスクリプトをコピー', 'このスクリプトをファイルに保存…', 'このスクリプトの下を空けて整列',
-        'このスクリプトを折りたたむ', 'このスクリプトを個別の画面で編集する',
-        '--- 選択した2個のスクリプトを削除'
+    const items = finalizeTransferMenu(blockMenu([], middle, extra), {addonMessages});
+    assert.deepEqual(shown(items), ['ブロックを切り取り', 'ブロックをコピー', 'ブレークポイントを設定',
+        '--- ジャンプ', '--- ここから下', 'スクリプト全体', '--- 一覧', '--- アドオン', '--- 選択した2本を削除']);
+    assert.deepEqual(shown(child(items, 'スクリプト全体')), ['コピー', 'ファイルに保存…', '--- 下を空けて整列',
+        '折りたたむ', '変更をロック', '--- 分割ペインで編集', '呼び出し関係を開く']);
+    assert.equal(child(items, '一覧'), choices);
+    assert.equal(child(items, 'ジャンプ'), choices);
+});
+
+test('nested commands preserve callbacks, disabled states, and the reverse fold and lock actions', () => {
+    let copied = '';
+    const raw = blockMenu([], middle, [
+        item('lock', {_twPlusMenuRole: 'lock', twPlusMenuIcon: 'unlock', enabled: false}),
+        item('fold', {_twPlusMenuRole: 'fold', twPlusMenuIcon: 'expand'})
     ]);
-});
-
-test('locking changes to this script follows folding it', () => {
-    const extra = [
-        item('このスクリプトを個別の画面で編集する', {_twPlusMenuRole: 'scriptEditor'}),
-        item('このスクリプトの変更をロックする', {_twPlusMenuRole: 'lock'}),
-        item('このスクリプトを折りたたむ', {_twPlusMenuRole: 'fold'})
-    ];
-    const texts = shown(finalizeTransferMenu(blockMenu([], middle, extra), {addonMessages}));
-    const fold = texts.indexOf('このスクリプトを折りたたむ');
-    assert.notEqual(fold, -1);
-    assert.deepEqual(texts.slice(fold, fold + 3),
-        ['このスクリプトを折りたたむ', 'このスクリプトの変更をロックする', 'このスクリプトを個別の画面で編集する']);
+    raw.find(entry => entry.text === 'すべてコピー').callback = () => { copied = 'below'; };
+    raw.find(entry => entry._twPlusMenuRole === 'copyScript').callback = () => { copied = 'script'; };
+    const items = finalizeTransferMenu(raw, {addonMessages});
+    const script = child(items, 'スクリプト全体');
+    assert.deepEqual(shown(script).slice(-2), ['折りたたみを解除', 'ロックを解除']);
+    assert.equal(script.at(-1).enabled, false);
+    child(items, 'ここから下')[0].callback();
+    assert.equal(copied, 'below');
+    script[0].callback();
+    assert.equal(copied, 'script');
 });
 
 test('variables to switch to and the sprite-wide replacement form the variable group', () => {
@@ -119,8 +126,8 @@ test('variables to switch to and the sprite-wide replacement form the variable g
         item('スコア', {_twPlusMenuRole: 'switchVariableChoice', _twPlusMenuKind: 'list'}),
         item('残り時間', {_twPlusMenuRole: 'switchVariableChoice', _twPlusMenuKind: 'list'})];
     const items = finalizeTransferMenu(blockMenu([], {top: true, last: true}, extra), {addonMessages});
-    assert.deepEqual(shown(items).slice(-2), ['--- このリストを切り替え', 'このリストをスプライト内で一括置き換え…']);
-    assert.deepEqual(shown(items.at(-2).twPlusSubmenu), ['スコア', '残り時間']);
+    assert.deepEqual(shown(items).slice(2, 4), ['--- このリストを切り替え', 'このリストをスプライト内で一括置き換え…']);
+    assert.deepEqual(shown(child(items, 'このリストを切り替え')), ['スコア', '残り時間']);
 });
 
 test('items no package names keep their order after the known groups', () => {
@@ -132,12 +139,16 @@ test('items no package names keep their order after the known groups', () => {
 test('without the GUI addon strings, editor-devtools items keep their labels after the known groups', () => {
     const items = finalizeTransferMenu(blockMenu(['ブロックを削除']));
     assert.deepEqual(shown(items).slice(-5),
-        ['--- スペースを確保', 'すべてコピー', 'ブロックをコピー', 'ブロックを切り取り', '--- このブロックを削除']);
+        ['--- スペースを確保', 'すべてコピー', 'ブロックをコピー', 'ブロックを切り取り', '--- ブロックを削除']);
 });
 
 test('English labels name what each item acts on', () => {
     const labels = blockMenuLabels('en');
-    assert.equal(labels.copyBelow, 'Copy Blocks From Here Down');
+    const raw = blockMenu(['複製']);
+    raw.find(entry => entry._twPlusMenuLabels)._twPlusMenuLabels = labels;
+    const items = finalizeTransferMenu(raw, {addonMessages});
+    assert.deepEqual(shown(child(items, 'From Here Down')), ['Copy', 'Duplicate']);
+    assert.deepEqual(shown(child(items, 'Entire Script')), ['Copy', 'Save to File…', '--- Leave Space Below']);
     assert.equal(labels.showDefinition, 'Show Function Definition');
 });
 
