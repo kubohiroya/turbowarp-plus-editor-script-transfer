@@ -156,3 +156,18 @@ test('a workspace menu keeps its order and the host paste replaces the addon one
     const items = [item('整理する'), item('貼り付け'), item('ファイルから読み込み…'), item('貼り付け', {_twPlusTransfer: true})];
     assert.deepEqual(shown(finalizeTransferMenu(items, {addonMessages})), ['整理する', 'ファイルから読み込み…', '貼り付け']);
 });
+
+test('a practice hook observes the add-on copy only in From Here Down', () => {
+    const events = [];
+    const menu = blockMenu(['複製'], {...middle, copyBelow (perform) {
+        events.push('before');
+        perform();
+        events.push('after');
+    }});
+    menu.find(entry => entry.text === 'すべてコピー').callback = () => events.push('copied');
+    const items = finalizeTransferMenu(menu, {addonMessages});
+    child(items, 'スクリプト全体').find(entry => entry.text === 'コピー').callback();
+    assert.deepEqual(events, []);
+    child(items, 'ここから下').find(entry => entry.text === 'コピー').callback();
+    assert.deepEqual(events, ['before', 'copied', 'after']);
+});

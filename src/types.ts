@@ -207,6 +207,8 @@ export interface MenuItem {
 }
 export type ContextMenuMethod = (this: RenderedBlock | WorkspacePort, ...args: unknown[]) => unknown;
 export interface ScratchBlocksPort {
+    clipboardXml_?: Element | null;
+    clipboardSource_?: WorkspacePort | null;
     BlockSvg: {prototype: {showContextMenu_: ContextMenuMethod}};
     WorkspaceSvg: {prototype: {showContextMenu_: ContextMenuMethod}};
     ContextMenu: {show(event: Event, items: MenuItem[], rtl?: boolean): unknown};

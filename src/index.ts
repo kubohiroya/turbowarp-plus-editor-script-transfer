@@ -126,12 +126,15 @@ export function attachScriptTransfer ({vm, workspace, ScratchBlocks, document, l
     }
     const known = () => projectTransfer ? seen : clipboard!.peek();
     const run = (action: () => unknown) => () => { Promise.resolve().then(action).catch(report); };
-    const copy = (block: RenderedBlock) => {
+    const copy = async (block: RenderedBlock) => {
         const script = exportScript(vm, vm.editingTarget, block.id);
         const plain = scratchblocksText(block.getRootBlock());
-        if (!projectTransfer) return clipboard!.copy(script, plain);
-        seen = script;
-        return projectTransfer.copy(JSON.stringify(script), plain).catch(error => { look(); throw error; });
+        if (!projectTransfer) await clipboard!.copy(script, plain);
+        else {
+            seen = script;
+            await projectTransfer.copy(JSON.stringify(script), plain).catch(error => { look(); throw error; });
+        }
+        return script;
     };
     const position = () => {
         const metrics = workspace.getMetrics();
@@ -162,13 +165,43 @@ export function attachScriptTransfer ({vm, workspace, ScratchBlocks, document, l
             markCoreMenuItems(items, ScratchBlocks.Msg);
             const menu = blockMenuLabels(locale);
             const place: MenuBlockPlace = {top: !block.getParent?.(), last: !block.getNextBlock?.(), type: block.type};
+            const pane = workspace.getInjectionDiv?.();
+            const token = pane?.getAttribute?.('data-tw-layout-practice');
+            const target = vm.editingTarget;
+            const notify = (action: string, ids: string[]) => {
+                if (disposed || target !== vm.editingTarget || !pane || pane.getAttribute('data-tw-layout-practice') !== token) return;
+                const view = pane.ownerDocument.defaultView;
+                if (view) pane.dispatchEvent(new view.CustomEvent('tw-plus-layout-action', {detail: {action, ids}}));
+            };
+            const practice = token?.startsWith('copyBelow-') || token?.startsWith('copyWhole-');
+            if (practice) place.copyBelow = perform => {
+                // The add-on copies synchronously to Blockly. Ignore stale XML and nested inputs.
+                const previous = ScratchBlocks.clipboardXml_;
+                perform();
+                const xml = ScratchBlocks.clipboardXml_;
+                if (!xml || previous === xml || ScratchBlocks.clipboardSource_ !== workspace || xml.id !== block.id) return;
+                const ids = [];
+                for (let node: Element | null = xml; node; node = node.querySelector(':scope > next > block')) ids.push(node.id);
+                notify('copyBelow', ids);
+            };
             items.push({text: menu.saveScript, enabled: true, _twPlusMenuRole: 'saveScript', twPlusMenuIcon: 'export',
                 callback: run(() => {
                     const data = exportScript(vm, vm.editingTarget, block.id);
                     download(host, JSON.stringify(data, null, 2), 'script.blocks3', 'application/json');
                 })});
             items.push({text: menu.copyScript, enabled: true, _twPlusMenuRole: 'copyScript', twPlusMenuIcon: 'copy',
-                _twPlusMenuLabels: menu, _twPlusMenuBlock: place, callback: run(() => copy(block))});
+                _twPlusMenuLabels: menu, _twPlusMenuBlock: place, callback: run(async () => {
+                    const script = await copy(block);
+                    if (!practice) return;
+                    // Follow only the root stack, excluding inputs and bundled definitions.
+                    const byId = new Map(script.blocks.map(b => [b.id, b]));
+                    const ids = [block.id];
+                    for (let b: ScriptFile['blocks'][number] | undefined = script.blocks[0]; b; b = b.next ? byId.get(b.next) : undefined) {
+                        ids.push(b.id);
+                        byId.delete(b.id);
+                    }
+                    notify('copyWhole', ids);
+                })});
         } else {
             items.push({text: text.import, enabled: true, twPlusMenuIcon: 'import', callback: () => {
                 const target = vm.editingTarget;

@@ -51,6 +51,7 @@ export interface MenuBlockPlace {
     /** Nothing below it: “from here down” is this block alone. */
     last: boolean;
     type?: string;
+    copyBelow?: (copy: () => void) => void;
 }
 
 const coreMessages: [string, string][] = [
@@ -170,6 +171,11 @@ export function orderBlockMenu<T extends MenuItem> (items: T[], addonMessages: R
         }
         const role = placeRole(found, place);
         if (!role) continue;
+        if (role === 'copyBelow' && place.copyBelow) {
+            const observe = place.copyBelow;
+            const copy = item.callback.bind(item);
+            item.callback = () => observe(copy);
+        }
         const slot = slotOf(role, item);
         if (slot === 'showDefinition' && placed.has(slot)) {
             if (role !== 'showFunction') continue;
