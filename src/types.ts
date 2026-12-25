@@ -180,6 +180,8 @@ export interface RenderedBlock {
         connection?: {targetBlock(): RenderedBlock | null; check_?: string[]};
     }[];
     isShadow(): boolean;
+    isDeletable?(): boolean;
+    dispose?(healStack: boolean): void;
     getNextBlock?(): RenderedBlock | null;
     getParent?(): RenderedBlock | null;
     getRootBlock(): RenderedBlock;
@@ -207,6 +209,9 @@ export interface MenuItem {
 }
 export type ContextMenuMethod = (this: RenderedBlock | WorkspacePort, ...args: unknown[]) => unknown;
 export interface ScratchBlocksPort {
+    copy_?(block: RenderedBlock): void;
+    Xml?: {deleteNext(xml: Element): void};
+    Events?: {getGroup(): string; setGroup(group: boolean | string): void};
     clipboardXml_?: Element | null;
     clipboardSource_?: WorkspacePort | null;
     BlockSvg: {prototype: {showContextMenu_: ContextMenuMethod}};

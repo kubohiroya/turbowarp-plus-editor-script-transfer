@@ -168,6 +168,27 @@ export function attachScriptTransfer ({vm, workspace, ScratchBlocks, document, l
             const pane = workspace.getInjectionDiv?.();
             const token = pane?.getAttribute?.('data-tw-layout-practice');
             const target = vm.editingTarget;
+            place.canCut = () => !disposed && target === vm.editingTarget && block.workspace === workspace &&
+                canUse() && block.isDeletable?.() !== false;
+            const {Xml, Events} = ScratchBlocks;
+            if (ScratchBlocks.copy_ && Xml?.deleteNext && Events && block.dispose) {
+                place.cutBlock = () => {
+                    // Trim the clipboard, not the live stack. dispose(true) needs both neighbors
+                    // attached so Blockly can heal the gap and undo the entire cut in one step.
+                    const previous = ScratchBlocks.clipboardXml_;
+                    ScratchBlocks.copy_!(block);
+                    const xml = ScratchBlocks.clipboardXml_;
+                    if (!xml || xml === previous || ScratchBlocks.clipboardSource_ !== workspace) return;
+                    Xml.deleteNext(xml);
+                    const group = Events.getGroup();
+                    Events.setGroup(true);
+                    try {
+                        block.dispose!(true);
+                    } finally {
+                        Events.setGroup(group);
+                    }
+                };
+            }
             const notify = (action: string, ids: string[]) => {
                 if (disposed || target !== vm.editingTarget || !pane || pane.getAttribute('data-tw-layout-practice') !== token) return;
                 const view = pane.ownerDocument.defaultView;
