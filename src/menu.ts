@@ -51,6 +51,8 @@ export interface MenuBlockPlace {
     /** Nothing below it: “from here down” is this block alone. */
     last: boolean;
     type?: string;
+    canCut?: () => boolean;
+    cutBlock?: () => void;
     copyBelow?: (copy: () => void) => void;
 }
 
@@ -171,6 +173,15 @@ export function orderBlockMenu<T extends MenuItem> (items: T[], addonMessages: R
         }
         const role = placeRole(found, place);
         if (!role) continue;
+        if (role === 'cutBlock' && place.canCut) {
+            // Recheck the lock before writing to the clipboard or changing the stack.
+            const canCut = place.canCut;
+            const cut = place.cutBlock ?? item.callback.bind(item);
+            item.enabled &&= canCut();
+            item.callback = () => {
+                if (item.enabled && canCut()) cut();
+            };
+        }
         if (role === 'copyBelow' && place.copyBelow) {
             const observe = place.copyBelow;
             const copy = item.callback.bind(item);

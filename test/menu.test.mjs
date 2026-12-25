@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {blockMenuLabels, markCoreMenuItems} from '../dist/menu.js';
-import {finalizeTransferMenu} from '../dist/index.js';
+import {attachScriptTransfer, finalizeTransferMenu} from '../dist/index.js';
 
 const blockly = {ADD_COMMENT: 'コメントを追加', DELETE_BLOCK: 'ブロックを削除', DELETE_X_BLOCKS: '%1 個のブロックを削除',
     EDIT_PROCEDURE: '編集', DUPLICATE: '複製', SHOW_PROCEDURE_DEFINITION: '定義へ移動', HELP: 'ヘルプ'};
@@ -48,6 +48,82 @@ test('from the top of a script, from here down is the script', () => {
     const items = finalizeTransferMenu(blockMenu(['複製', 'ブロックを削除'], {top: true, last: false}), {addonMessages});
     assert.deepEqual(shown(items), ['ブロックを切り取り', 'ブロックをコピー', '--- スクリプト全体']);
     assert.deepEqual(shown(child(items, 'スクリプト全体')), ['コピー', '複製', 'ファイルに保存…', '--- 下を空けて整列']);
+});
+
+test('a locked hat or inner block cannot be cut, but can still be copied', () => {
+    for (const top of [true, false]) {
+        const raw = blockMenu(['ブロックを削除'], {top, last: false, canCut: () => false});
+        raw.find(entry => entry.text === 'ブロックを切り取り').callback = () => assert.fail('cut a locked block');
+        const items = finalizeTransferMenu(raw, {addonMessages});
+        const cut = items.find(entry => entry.text === 'ブロックを切り取り');
+        assert.equal(cut.enabled, false);
+        cut.callback();
+        assert.equal(items.find(entry => entry.text === 'ブロックをコピー').enabled, true);
+        assert.equal(child(items, 'スクリプト全体')[0].enabled, true);
+        assert.ok(!items.some(entry => entry.text === 'ブロックを削除'));
+    }
+});
+
+test('cut rechecks the lock at invocation and respects the original enabled state after unlock', () => {
+    let locked = false;
+    let cuts = 0;
+    const open = (enabled = true) => {
+        const raw = blockMenu([], {...middle, canCut: () => !locked});
+        const cut = raw.find(entry => entry.text === 'ブロックを切り取り');
+        cut.enabled = enabled;
+        cut.callback = () => { cuts++; };
+        return finalizeTransferMenu(raw, {addonMessages})[0];
+    };
+    const stale = open();
+    locked = true;
+    stale.callback();
+    assert.equal(cuts, 0);
+    assert.equal(open().enabled, false);
+    locked = false;
+    assert.equal(open(false).enabled, false);
+    const cut = open();
+    assert.equal(cut.enabled, true);
+    cut.callback();
+    assert.equal(cuts, 1);
+});
+
+test('cut trims only the clipboard and asks Blockly to heal the intact stack in one undo group', t => {
+    const workspace = {};
+    const document = {defaultView: {}, addEventListener () {}, removeEventListener () {}};
+    const steps = [];
+    const ScratchBlocks = {
+        BlockSvg: {prototype: {showContextMenu_ () { return ScratchBlocks.ContextMenu.show(null, []); }}},
+        WorkspaceSvg: {prototype: {showContextMenu_ () {}}},
+        ContextMenu: {show (event, items) {
+            items.push(item('ブロックを切り取り', {callback: () => assert.fail('used the add-on cut')}));
+            return finalizeTransferMenu(items, {addonMessages})[0];
+        }},
+        copy_ (block) {
+            this.clipboardSource_ = workspace;
+            this.clipboardXml_ = {id: block.id, next: block.getNextBlock().id};
+        },
+        Xml: {deleteNext (xml) { delete xml.next; }},
+        Events: {getGroup: () => 'outer', setGroup (group) { steps.push(group); }}
+    };
+    const below = {id: 'below'};
+    const block = {
+        id: 'middle', workspace, isShadow: () => false, isDeletable: () => true,
+        getParent: () => ({id: 'hat'}), getNextBlock: () => below,
+        dispose (heal) {
+            assert.deepEqual(ScratchBlocks.clipboardXml_, {id: 'middle'});
+            assert.equal(this.getNextBlock(), below);
+            assert.equal(heal, true);
+            steps.push('dispose');
+        }
+    };
+    const vm = {editingTarget: {blocks: {getBlock: () => block}}};
+    const transfer = attachScriptTransfer({vm, workspace, ScratchBlocks, document, locale: 'ja',
+        projectTransfer: {async read () { return null; }}});
+    t.after(() => transfer.dispose());
+    const cut = ScratchBlocks.BlockSvg.prototype.showContextMenu_.call(block);
+    assert.equal(cut.text, 'ブロックを切り取り');
+    cut.callback();
+    assert.deepEqual(steps, [true, 'dispose', 'outer']);
 });
 
 test('at the end of a script, from here down is this block', () => {
