@@ -160,6 +160,7 @@ export interface StageFile {
 }
 export interface WorkspacePort {
     scale: number;
+    getBlockById?(id: string): RenderedBlock | null;
     getInjectionDiv?(): HTMLElement;
     getMetrics(): {viewLeft: number; viewTop: number};
 }
