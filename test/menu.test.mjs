@@ -247,3 +247,47 @@ test('a practice hook observes the add-on copy only in From Here Down', () => {
     child(items, 'ここから下').find(entry => entry.text === 'コピー').callback();
     assert.deepEqual(events, ['before', 'copied', 'after']);
 });
+
+test('locked copy leaves the live stack intact, strips lock flags and observes only the current wait', t => {
+    const events = [];
+    let token = 'copyLocked-1';
+    const document = {defaultView: {CustomEvent}, addEventListener () {}, removeEventListener () {}};
+    const pane = {ownerDocument: document, getAttribute: () => token, dispatchEvent: event => events.push(event.detail)};
+    const workspace = {};
+    const removed = [];
+    const node = {removeAttribute: name => removed.push(name)};
+    const ScratchBlocks = {
+        BlockSvg: {prototype: {showContextMenu_ (event) {return ScratchBlocks.ContextMenu.show(event, []);}}},
+        WorkspaceSvg: {prototype: {showContextMenu_ () {}}},
+        ContextMenu: {show (event, items) {
+            items.push(item('ブロックをコピー', {callback: () => assert.fail('used Ctrl+C')}));
+            return finalizeTransferMenu(items, {addonMessages})[0];
+        }},
+        copy_ (block) {
+            this.clipboardSource_ = workspace;
+            this.clipboardXml_ = {...node, id: block.id, next: 'call', querySelectorAll: () => [node]};
+        },
+        Xml: {deleteNext (xml) {delete xml.next;}},
+        Events: {}
+    };
+    const block = {id: 'position', workspace, isShadow: () => false, isDeletable: () => false,
+        getParent: () => ({id: 'key'}), getNextBlock: () => ({id: 'call'}), dispose: () => assert.fail('cut')};
+    const hat = {...block, id: 'key', getParent: () => null, getNextBlock: () => block};
+    hat.getRootBlock = block.getRootBlock = () => hat;
+    workspace.getBlockById = id => id === 'position' ? block : null;
+    const vm = {editingTarget: {blocks: {getBlock: () => block}}};
+    const transfer = attachScriptTransfer({vm, workspace, ScratchBlocks, document, locale: 'ja',
+        projectTransfer: {async read () {return null;}}});
+    t.after(() => transfer.dispose());
+    workspace.getInjectionDiv = () => pane;
+    const copy = ScratchBlocks.BlockSvg.prototype.showContextMenu_.call(hat,
+        {target: {closest: () => ({getAttribute: () => 'position'})}});
+    copy.callback();
+    assert.deepEqual(removed, ['deletable', 'movable', 'editable', 'deletable', 'movable', 'editable']);
+    assert.equal(ScratchBlocks.clipboardXml_.id, 'position');
+    assert.equal(ScratchBlocks.clipboardXml_.next, undefined);
+    assert.equal(block.getNextBlock().id, 'call');
+    token = 'copyLocked-2';
+    copy.callback();
+    assert.deepEqual(events, [{action: 'copyLocked', ids: ['position']}]);
+});

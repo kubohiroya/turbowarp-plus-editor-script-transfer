@@ -68,7 +68,7 @@ function pick (host: BrowserHost, accept: string, read: (file: File) => Promise<
 }
 
 type MenuOwner = RenderedBlock | WorkspacePort;
-interface MenuContext {menu(owner: MenuOwner, items: MenuItem[], isBlock: boolean): void}
+interface MenuContext {menu(owner: MenuOwner, items: MenuItem[], isBlock: boolean, event: Event): void}
 interface MenuInstallation {
     contexts: Map<WorkspacePort, MenuContext>;
     release(): void;
@@ -86,7 +86,7 @@ function installMenus (ScratchBlocks: ScratchBlocksPort): MenuInstallation {
             const show = ScratchBlocks.ContextMenu.show;
             const owner = this;
             ScratchBlocks.ContextMenu.show = function (this: ScratchBlocksPort['ContextMenu'], event: Event, items: MenuItem[], rtl?: boolean) {
-                context.menu(owner, items, isBlock);
+                context.menu(owner, items, isBlock, event);
                 return show.call(this, event, items, rtl);
             };
             try { return original.apply(this, args); }
@@ -157,7 +157,7 @@ export function attachScriptTransfer ({vm, workspace, ScratchBlocks, document, l
     const detachDrag = projectTransfer && installScriptDrag({vm, workspace, ScratchBlocks, document, locale,
         canUse, projectTransfer}, receive, report);
     const install = installMenus(ScratchBlocks);
-    install.contexts.set(workspace, {menu (owner, items, isBlock) {
+    install.contexts.set(workspace, {menu (owner, items, isBlock, event) {
         const block = owner as RenderedBlock;
         if (!canUse()) return;
         if (isBlock) {
@@ -172,14 +172,36 @@ export function attachScriptTransfer ({vm, workspace, ScratchBlocks, document, l
                 canUse() && block.isDeletable?.() !== false;
             const {Xml, Events} = ScratchBlocks;
             if (ScratchBlocks.copy_ && Xml?.deleteNext && Events && block.dispose) {
-                place.cutBlock = () => {
+                const copyOne = (source: RenderedBlock) => {
                     // Trim the clipboard, not the live stack. dispose(true) needs both neighbors
                     // attached so Blockly can heal the gap and undo the entire cut in one step.
                     const previous = ScratchBlocks.clipboardXml_;
-                    ScratchBlocks.copy_!(block);
+                    ScratchBlocks.copy_!(source);
                     const xml = ScratchBlocks.clipboardXml_;
                     if (!xml || xml === previous || ScratchBlocks.clipboardSource_ !== workspace) return;
                     Xml.deleteNext(xml);
+                    return xml;
+                };
+                if (block.isDeletable?.() === false) {
+                    // Locked stacks redirect gestures to the hat. Only copy the block under the pointer.
+                    const id = (event?.target as Element | null)?.closest?.('g[data-id]')?.getAttribute('data-id');
+                    let source = id && workspace.getBlockById?.(id) || block;
+                    while (source.isShadow() && source.getParent?.()) source = source.getParent()!;
+                    if (source !== block && source.getRootBlock() !== block.getRootBlock()) source = block;
+                    place.copyBlock = () => {
+                        // Native Ctrl+C skips non-deletable blocks. Copy without unplugging the live stack.
+                        if (disposed || target !== vm.editingTarget || source.workspace !== workspace || source.isDeletable?.() !== false || !canUse()) return;
+                        const xml = copyOne(source);
+                        if (!xml || xml.id !== source.id) return;
+                        // The lock belongs to the original script, not to a new pasted block.
+                        for (const node of [xml, ...xml.querySelectorAll('block, shadow')]) {
+                            for (const name of ['deletable', 'movable', 'editable']) node.removeAttribute(name);
+                        }
+                        if (token?.startsWith('copyLocked-')) notify('copyLocked', [source.id]);
+                    };
+                }
+                place.cutBlock = () => {
+                    if (!copyOne(block)) return;
                     const group = Events.getGroup();
                     Events.setGroup(true);
                     try {
@@ -187,6 +209,7 @@ export function attachScriptTransfer ({vm, workspace, ScratchBlocks, document, l
                     } finally {
                         Events.setGroup(group);
                     }
+                    if (token?.startsWith('cut-')) notify('cut', [block.id]);
                 };
             }
             const notify = (action: string, ids: string[]) => {

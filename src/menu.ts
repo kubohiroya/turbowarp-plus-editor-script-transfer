@@ -52,6 +52,7 @@ export interface MenuBlockPlace {
     last: boolean;
     type?: string;
     canCut?: () => boolean;
+    copyBlock?: () => void;
     cutBlock?: () => void;
     copyBelow?: (copy: () => void) => void;
 }
@@ -182,6 +183,7 @@ export function orderBlockMenu<T extends MenuItem> (items: T[], addonMessages: R
                 if (item.enabled && canCut()) cut();
             };
         }
+        if (role === 'copyBlock' && place.copyBlock) item.callback = place.copyBlock;
         if (role === 'copyBelow' && place.copyBelow) {
             const observe = place.copyBelow;
             const copy = item.callback.bind(item);
