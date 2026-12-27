@@ -240,8 +240,10 @@ export interface BrowserHost extends ClipboardHost {
     setTimeout(callback: () => void, delay: number): unknown;
     addEventListener(type: 'storage', listener: (event: StorageEvent) => void): void;
     addEventListener(type: 'focus', listener: () => void): void;
+    addEventListener(type: 'keydown', listener: (event: KeyboardEvent) => void, capture: boolean): void;
     removeEventListener(type: 'storage', listener: (event: StorageEvent) => void): void;
     removeEventListener(type: 'focus', listener: () => void): void;
+    removeEventListener(type: 'keydown', listener: (event: KeyboardEvent) => void, capture: boolean): void;
 }
 /** A copied script with the time it was copied; the newer one wins. */
 export interface SharedScriptEntry {
