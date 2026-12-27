@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import {installBlockImportReceipts} from './import-receipt.js';
 import type {BlockField, JSONValue, BlockImportReceipt, ReceiptImportOptions, ScriptFile, ScriptImportOptions, TargetPort, VariableType, VMBlock, VMPort, VMVariable} from './types.js';
 import {extensionDependencies} from './extensions.js';
 import {queueTransfer} from './queue.js';
@@ -247,6 +248,7 @@ export function importScriptWithReceipt (vm: VMPort, target: TargetPort, input: 
     const current = () => vm.runtime.getTargetById(target.id) === target && vm.runtime.getTargetForStage() === stage;
     return queueTransfer(vm, async () => {
         if (!current() || options.canCommit?.() === false) return null;
+        installBlockImportReceipts(vm);
         if (!vm.shareBlocksToTargetWithReceipt) throw new Error('The VM does not support script import receipts');
         await loadScriptExtensions(vm, payload);
         let created: ReturnType<typeof prepareImport>;
