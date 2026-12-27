@@ -107,9 +107,9 @@ export interface VMPort {
     _loadExtensions(ids: Set<string>, urls: Map<string, string>): Promise<unknown>;
     shareBlocksToTarget(blocks: {blocks: VMBlock[]; extensionURLs: Record<string, string>}, targetId: string): Promise<unknown>;
     shareBlocksToTargetWithReceipt?(blocks: {blocks: VMBlock[]; extensionURLs: Record<string, string>},
-        targetId: string, hooks: {
-            prepare(blocks: VMBlock[]): boolean;
-            onCommitted(receipt: BlockImportReceipt): void;
+        targetId: string, hooks?: {
+            prepare?(blocks: VMBlock[]): boolean;
+            onCommitted?(receipt: BlockImportReceipt): void;
         }): Promise<BlockImportReceipt | null>;
     exportSprite(targetId: string): Promise<Blob>;
     toJSON(targetId?: string): string;

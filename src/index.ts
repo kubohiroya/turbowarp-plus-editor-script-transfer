@@ -13,6 +13,7 @@ import {exportStage, importStage} from './stage.js';
 import {blockMenuLabels, markCoreMenuItems, orderBlockMenu, type MenuBlockPlace} from './menu.js';
 export {blockMenuLabels, type MenuBlockPlace, type MenuLocaleLabels} from './menu.js';
 export * from './format.js';
+export * from './import-receipt.js';
 export * from './clipboard.js';
 export * from './stage.js';
 export * from './project-json-transfer.js';
