@@ -100,9 +100,9 @@ test('TR-06 a failing hub does not break copying or pasting over the existing ch
 test('TR-08 with projectTransfer the shared clipboard is not used', async () => {
     const shared = hub();
     const listeners = new Map();
-    const document = {defaultView: {alert () {}, addEventListener () {}, removeEventListener () {}},
+    const document = {defaultView: {alert () {},
         addEventListener (type, listener) { listeners.set(type, listener); },
-        removeEventListener (type) { listeners.delete(type); }};
+        removeEventListener (type) { listeners.delete(type); }}};
     const workspace = {getMetrics: () => ({viewLeft: 0, viewTop: 0}), scale: 1};
     const ScratchBlocks = {BlockSvg: {prototype: {showContextMenu_ () {}}}, WorkspaceSvg: {prototype: {showContextMenu_ () {}}},
         ContextMenu: {show () {}}, Msg: {}, getMainWorkspace: () => workspace, onKeyDown_ () {}};

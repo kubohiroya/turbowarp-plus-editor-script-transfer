@@ -262,7 +262,7 @@ export function attachScriptTransfer ({vm, workspace, ScratchBlocks, document, l
     }});
     const onKey = (event: KeyboardEvent) => {
         if (disposed || !canUse() || event.altKey || event.shiftKey || !(event.ctrlKey || event.metaKey) || event.repeat) return;
-        if ((event.target as Element | null)?.closest?.('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
+        if ((event.target as Element | null)?.closest?.('input, textarea, select, [contenteditable="true"], dialog, [role="dialog"]')) return;
         if (ScratchBlocks.getMainWorkspace() !== workspace) return;
         const key = (event.key || '').toLowerCase();
         const block = ScratchBlocks.selected;
@@ -277,10 +277,13 @@ export function attachScriptTransfer ({vm, workspace, ScratchBlocks, document, l
             paste().then(handled => { if (!handled && !disposed) ScratchBlocks.onKeyDown_(event); }).catch(report);
         }
     };
-    document.addEventListener('keydown', onKey, true);
+    // The editor-devtools add-on also takes Ctrl+V in the document capture phase, and drags whatever
+    // block appears 10 ms later. Which of the two registered first depends on how fast the add-on
+    // loaded, so listen on the window, which always comes before the document.
+    host.addEventListener('keydown', onKey, true);
     return {dispose () {
         disposed = true;
-        document.removeEventListener('keydown', onKey, true);
+        host.removeEventListener('keydown', onKey, true);
         host.removeEventListener?.('focus', look);
         clipboard?.dispose();
         detachDrag?.();

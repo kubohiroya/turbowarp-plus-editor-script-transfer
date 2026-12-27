@@ -89,7 +89,7 @@ test('cut rechecks the lock at invocation and respects the original enabled stat
 
 test('cut trims only the clipboard and asks Blockly to heal the intact stack in one undo group', t => {
     const workspace = {};
-    const document = {defaultView: {}, addEventListener () {}, removeEventListener () {}};
+    const document = {defaultView: {addEventListener () {}, removeEventListener () {}}, addEventListener () {}, removeEventListener () {}};
     const steps = [];
     const ScratchBlocks = {
         BlockSvg: {prototype: {showContextMenu_ () { return ScratchBlocks.ContextMenu.show(null, []); }}},
@@ -251,7 +251,7 @@ test('a practice hook observes the add-on copy only in From Here Down', () => {
 test('locked copy leaves the live stack intact, strips lock flags and observes only the current wait', t => {
     const events = [];
     let token = 'copyLocked-1';
-    const document = {defaultView: {CustomEvent}, addEventListener () {}, removeEventListener () {}};
+    const document = {defaultView: {addEventListener () {}, removeEventListener () {}, CustomEvent}, addEventListener () {}, removeEventListener () {}};
     const pane = {ownerDocument: document, getAttribute: () => token, dispatchEvent: event => events.push(event.detail)};
     const workspace = {};
     const removed = [];
