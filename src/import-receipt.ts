@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 import type {BlockImportReceipt, BlocksPort, VMBlock, VMPort} from './types.js';
 
-/** What this needs of a VM's getHostParts(). */
-interface BlockParts {
+/** The VM's own modules this needs: `serialization/sb3` and `util/new-block-ids`. */
+export interface BlockParts {
     sb3: {
         deserializeStandaloneBlocks(blocks: unknown): {blocks: VMBlock[]; extensionURLs: Map<string, string>};
         getExtensionIdForOpcode(opcode: string): string | null;
@@ -11,12 +11,14 @@ interface BlockParts {
 }
 /** The parts of the VM's blocks this writes to. */
 interface WritableBlocks {
-    createBlock(block: VMBlock, deferProjectChanged: boolean): void;
+    /** While this is set, the VM reports no change of the project. */
+    forceNoGlow: boolean;
+    createBlock(block: VMBlock): void;
     updateTargetSpecificBlocks(isStage: boolean): void;
     emitProjectChanged(): void;
 }
 type ReceiptVM = VMPort & {
-    getHostParts?(): BlockParts;
+    getHostParts?(): Partial<BlockParts>;
     extensionManager: {isExtensionLoaded(id: string): boolean};
 };
 
@@ -26,12 +28,14 @@ type ReceiptVM = VMPort & {
  * decoded blocks and may return false to cancel before writing. The result is null when the
  * destination is gone or the import was cancelled.
  *
- * Install it before anything that wraps the VM's import methods.
+ * Install it before anything that wraps the VM's import methods. The host passes `parts` where the VM does not give them
+ * itself. A VM that has neither is left as it is.
  */
-export function installBlockImportReceipts (host: VMPort) {
+export function installBlockImportReceipts (host: VMPort, parts?: BlockParts) {
     const vm = host as ReceiptVM;
-    if (vm.shareBlocksToTargetWithReceipt || !vm.getHostParts) return;
-    const {sb3, newBlockIds} = vm.getHostParts();
+    if (vm.shareBlocksToTargetWithReceipt) return;
+    const {sb3, newBlockIds} = parts ?? vm.getHostParts?.() ?? {};
+    if (!sb3 || !newBlockIds) return;
     vm.shareBlocksToTargetWithReceipt = async (input, targetId, hooks) => {
         const {blocks, extensionURLs} = sb3.deserializeStandaloneBlocks(input);
         const target = vm.runtime.getTargetById(targetId);
@@ -48,7 +52,14 @@ export function installBlockImportReceipts (host: VMPort) {
             blockIds.some(id => id === '__proto__' || container.getBlock(id))) {
             throw new Error('Could not allocate unique IDs for copied blocks');
         }
-        for (const block of blocks) container.createBlock(block, true);
+        // One notice for the whole import, once every block is in place.
+        const silent = container.forceNoGlow;
+        container.forceNoGlow = true;
+        try {
+            for (const block of blocks) container.createBlock(block);
+        } finally {
+            container.forceNoGlow = silent;
+        }
         container.updateTargetSpecificBlocks(target!.isStage);
         const receipt: BlockImportReceipt = Object.freeze({
             blockIds: Object.freeze(blockIds),

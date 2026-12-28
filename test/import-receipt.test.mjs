@@ -6,10 +6,13 @@ import {installBlockImportReceipts} from '../dist/index.js';
 const require = createRequire(import.meta.url);
 const VirtualMachine = require('scratch-vm/src/virtual-machine.js');
 const Sprite = require('scratch-vm/src/sprites/sprite.js');
+const parts = {
+    sb3: require('scratch-vm/src/serialization/sb3.js'), newBlockIds: require('scratch-vm/src/util/new-block-ids.js')
+};
 
 test('shareBlocksToTargetWithReceipt identifies only the committed tree and leaves selection alone', async () => {
     const vm = new VirtualMachine();
-    installBlockImportReceipts(vm);
+    installBlockImportReceipts(vm, parts);
     const front = new Sprite(null, vm.runtime).createClone();
     const back = new Sprite(null, vm.runtime).createClone();
     vm.runtime.addTarget(front);
@@ -62,4 +65,31 @@ test('shareBlocksToTargetWithReceipt identifies only the committed tree and leav
     assert.strictEqual(await pending, null);
     assert.deepStrictEqual(replacement.blocks.getScripts(), []);
     assert.deepStrictEqual(back.blocks.getScripts(), ['existing', root]);
+});
+
+test('an import reports one change of the project, with the modules a host passes where the VM gives none', async () => {
+    const vm = new VirtualMachine();
+    vm.getHostParts = () => ({});
+    installBlockImportReceipts(vm);
+    assert.strictEqual(vm.shareBlocksToTargetWithReceipt, undefined);
+    installBlockImportReceipts(vm, parts);
+    const sprite = new Sprite(null, vm.runtime).createClone();
+    vm.runtime.addTarget(sprite);
+    let changes = 0;
+    vm.runtime.emitProjectChanged = () => changes++;
+    const block = (id, parent, next) => ({id, opcode: 'looks_show', parent, next, topLevel: parent === null,
+        shadow: false, fields: {}, inputs: {}, x: 0, y: 0});
+    const input = [block('root', null, 'child'), block('child', 'root', null)];
+    const {blockIds} = await vm.shareBlocksToTargetWithReceipt(input, sprite.id);
+    assert.strictEqual(blockIds.length, 2);
+    assert.strictEqual(changes, 1);
+    sprite.blocks.createBlock(block('later', null, null));
+    assert.strictEqual(changes, 2);
+
+    const createBlock = sprite.blocks.createBlock;
+    sprite.blocks.createBlock = () => { throw new Error('VM failure'); };
+    await assert.rejects(vm.shareBlocksToTargetWithReceipt(input, sprite.id), /VM failure/);
+    sprite.blocks.createBlock = createBlock;
+    sprite.blocks.createBlock(block('after failure', null, null));
+    assert.strictEqual(changes, 3);
 });

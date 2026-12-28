@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {exportScript, importScript, importScriptWithReceipt, parseScript, validateScript} from '../dist/index.js';
+import {exportScript, importScript, importScriptWithReceipt, installBlockImportReceipts, parseScript, validateScript} from '../dist/index.js';
 const require = createRequire(import.meta.url);
 const VM = require('scratch-vm');
 const blank = isStage => ({isStage, name: isStage ? 'Stage' : 'Sprite', variables: {}, lists: {}, broadcasts: {},
@@ -122,6 +122,7 @@ test('concurrent pastes serialize variable and procedure conflict resolution', a
 
 test('receipt import uses the VM-assigned IDs without selecting the destination', async t => {
     const vm = await makeVM(t);
+    installBlockImportReceipts(vm, {sb3: require('scratch-vm/src/serialization/sb3.js'), newBlockIds: require('scratch-vm/src/util/new-block-ids.js')});
     const sprite = source(vm);
     const stage = vm.runtime.getTargetForStage();
     const input = exportScript(vm, sprite, 'call');
