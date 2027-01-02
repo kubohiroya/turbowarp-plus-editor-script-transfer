@@ -101,6 +101,10 @@ npm test
 
 切り戻しは起動URLの `twPlusScriptTransfer=1` を外して再読込します。口を渡さなければGUIは元の動作を保ちます。保存済みプロジェクトは通常のSB3です。
 
+## 製品 VM との取り込み試験
+
+`npx playwright install chromium` 後に `npm run test:browser` を実行すると、テスト用ランタイムの製品固定 VM で取り込みの登録、取消、対象消失、確定時の通知を確認します。従来の `npm test` には旧 VM での互換試験も含みます。
+
 ## 公開
 
 npm への公開は `.github/workflows/release.yml` が行う。`package.json` の版と同じ `v<版>` のタグを
