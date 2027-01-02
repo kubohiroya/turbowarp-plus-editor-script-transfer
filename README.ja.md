@@ -22,6 +22,7 @@
 - `pasteLabel(script, locale)` / `summarizeScript(script)`: 背景メニューの貼り付けの項目名に、クリップボードの中身を出します（「貼り付け：2つのスクリプト（計10個のブロック）」）。スクリプトの数は一番上のブロックの数、ブロックの数は影のブロックを除いた数です。同じオリジンのクリップボードはメニューを開いた時点で読み（`peek()`）、Desktop の OS クリップボードは、ウィンドウが前に出たときと、コピー・貼り付けのたびに読み直した内容を出します。中身が分からないときは「貼り付け」のままです。
 - `exportScript(vm, target, rootId)` / `importScript(vm, target, payload, options)` / `parseScript(text)`: 共通の書式・依存収集・読み込みです。
 - `importScriptWithReceipt(vm, target, payload, {position, canCommit})`: `importScript` と同じ読み込みで、VM の取り込みの受領を返します。`canCommit()` が false のとき、または対象がなくなったときは `null` です。VM の `shareBlocksToTargetWithReceipt` を使います。VM が持たないときは、先に `installBlockImportReceipts(vm)` を呼んで取り付けます。VM の `getHostParts()` が返さないときは、2つ目の引数に `{sb3, newBlockIds}`（VM 自身の `serialization/sb3` と `util/new-block-ids`）を渡します。
+  取り込み中に書込みが一部残った場合は `BlockImportError.phase` が `partial` となります。反映済みの `blockIds` と `variableIds` を確認し、必要なら保存済みの版から復元してください。確定後に通知が失敗した場合は `committed` です。すでに反映されているので、画面を更新し再取り込みは避けてください。どちらも `retryable` は `false` です。
 - `exportStage(vm, stage, {Zip})` / `importStage(vm, buffer, {Zip, deserializeBlocks})`: ステージのZIPを扱います。
 
 ホストは起動時に `twPlusScriptTransfer=1` が指定された場合だけ接続します。パッケージ自体は機能を自動的に接続しません。

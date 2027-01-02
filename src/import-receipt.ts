@@ -1,6 +1,28 @@
 // SPDX-License-Identifier: MPL-2.0
 import type {BlockImportReceipt, BlocksPort, VMBlock, VMPort} from './types.js';
 
+/** An import with durable changes must not be replayed, even when a listener failed. */
+export class BlockImportError extends Error {
+    readonly retryable = false;
+    readonly blockIds: readonly string[];
+    readonly variableIds: readonly string[];
+
+    constructor (readonly phase: 'partial' | 'committed', cause: unknown, ids: readonly string[], variables: readonly string[] = []) {
+        super(phase === 'partial' ? 'Some changes were applied. Inspect the destination before retrying.' :
+            'The import completed but notification failed. Do not import again.', {cause});
+        this.name = 'BlockImportError';
+        this.blockIds = Object.freeze([...ids]);
+        this.variableIds = Object.freeze([...variables]);
+    }
+
+    recovery (locale?: string) {
+        if (!/^ja(\b|_)/i.test(locale ?? '')) return this.message;
+        return this.phase === 'partial' ?
+            '一部だけ取り込まれました。再試行する前に取り込み先を確認してください。' :
+            '取り込みは完了しましたが通知に失敗しました。再度取り込まず、取り込み先を確認してください。';
+    }
+}
+
 /** The VM's own modules this needs: `serialization/sb3` and `util/new-block-ids`. */
 export interface BlockParts {
     sb3: {
@@ -52,24 +74,44 @@ export function installBlockImportReceipts (host: VMPort, parts?: BlockParts) {
             blockIds.some(id => id === '__proto__' || container.getBlock(id))) {
             throw new Error('Could not allocate unique IDs for copied blocks');
         }
-        // One notice for the whole import, once every block is in place.
-        const silent = container.forceNoGlow;
-        container.forceNoGlow = true;
-        try {
-            for (const block of blocks) container.createBlock(block);
-        } finally {
-            container.forceNoGlow = silent;
-        }
-        container.updateTargetSpecificBlocks(target!.isStage);
         const receipt: BlockImportReceipt = Object.freeze({
             blockIds: Object.freeze(blockIds),
             rootBlockIds: Object.freeze(blocks.filter(block => block.topLevel).map(block => block.id))
         });
+        let failure: BlockImportError | undefined;
+        let written = 0;
         try {
-            hooks?.onCommitted?.(receipt);
-        } finally {
-            if (blockIds.length) container.emitProjectChanged();
+            const silent = container.forceNoGlow;
+            container.forceNoGlow = true;
+            try {
+                for (const block of blocks) {
+                    container.createBlock(block);
+                    written++;
+                }
+            } finally {
+                container.forceNoGlow = silent;
+            }
+            container.updateTargetSpecificBlocks(target!.isStage);
+        } catch (cause) {
+            // A write may throw after insertion. Only report IDs reserved by this import.
+            const installed = blockIds.filter((id, index) => index < written || container.getBlock(id));
+            if (!installed.length) throw cause;
+            failure = new BlockImportError('partial', cause, installed);
         }
+        if (!failure) {
+            try {
+                hooks?.onCommitted?.(receipt);
+            } catch (cause) {
+                failure = cause instanceof BlockImportError ? cause : new BlockImportError('committed', cause, blockIds);
+            }
+        }
+        // An incomplete write also dirties the project. Never mask its failure with a listener error.
+        try {
+            if (blockIds.length) container.emitProjectChanged();
+        } catch (cause) {
+            failure ??= new BlockImportError('committed', cause, blockIds);
+        }
+        if (failure) throw failure;
         return receipt;
     };
 }

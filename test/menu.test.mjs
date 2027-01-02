@@ -252,7 +252,8 @@ test('locked copy leaves the live stack intact, strips lock flags and observes o
     const events = [];
     let token = 'copyLocked-1';
     const document = {defaultView: {addEventListener () {}, removeEventListener () {}, CustomEvent}, addEventListener () {}, removeEventListener () {}};
-    const pane = {ownerDocument: document, getAttribute: () => token, dispatchEvent: event => events.push(event.detail)};
+    const pane = {ownerDocument: document, getAttribute: key => key === 'data-tw-layout-practice' ? token : null,
+        dispatchEvent: event => events.push(event.detail)};
     const workspace = {};
     const removed = [];
     const node = {removeAttribute: name => removed.push(name)};

@@ -8,6 +8,8 @@ export type * from './types.js';
 import {exportScript, importScript, importScriptWithReceipt, parseScript, summarizeScript, MAX_BYTES} from './format.js';
 import type {ScriptFile} from './types.js';
 import {createScriptClipboard, scratchblocksText} from './clipboard.js';
+import {BlockImportError} from './import-receipt.js';
+import {transferAction, type TransferOperation} from './transfer-action.js';
 import {installScriptDrag} from './script-drag.js';
 import {exportStage, importStage} from './stage.js';
 import {blockMenuLabels, markCoreMenuItems, orderBlockMenu, type MenuBlockPlace} from './menu.js';
@@ -111,7 +113,11 @@ export function attachScriptTransfer ({vm, workspace, ScratchBlocks, document, l
     canUse = () => true, projectTransfer, sharedClipboard, onError = () => {}}: ScriptTransferContext): {dispose(): void} {
     const host = document.defaultView as unknown as BrowserHost;
     const text = labels(locale);
-    const report = (error: unknown) => { onError(error); host.alert(`${text.error}: ${error instanceof Error ? error.message : String(error)}`); };
+    const report = (error: unknown) => {
+        onError(error);
+        host.alert(error instanceof BlockImportError ? error.recovery(locale) :
+            `${text.error}: ${error instanceof Error ? error.message : String(error)}`);
+    };
     const clipboard = projectTransfer ? null : createScriptClipboard(host, sharedClipboard);
     let disposed = false;
     // The OS clipboard can only be read asynchronously, so the menu names the script last seen there:
@@ -167,7 +173,7 @@ export function attachScriptTransfer ({vm, workspace, ScratchBlocks, document, l
             const menu = blockMenuLabels(locale);
             const place: MenuBlockPlace = {top: !block.getParent?.(), last: !block.getNextBlock?.(), type: block.type};
             const pane = workspace.getInjectionDiv?.();
-            const token = pane?.getAttribute?.('data-tw-layout-practice');
+            const report = transferAction(pane);
             const target = vm.editingTarget;
             place.canCut = () => !disposed && target === vm.editingTarget && block.workspace === workspace &&
                 canUse() && block.isDeletable?.() !== false;
@@ -198,7 +204,7 @@ export function attachScriptTransfer ({vm, workspace, ScratchBlocks, document, l
                         for (const node of [xml, ...xml.querySelectorAll('block, shadow')]) {
                             for (const name of ['deletable', 'movable', 'editable']) node.removeAttribute(name);
                         }
-                        if (token?.startsWith('copyLocked-')) notify('copyLocked', [source.id]);
+                        if (report?.wants('copyLocked')) notify('copyLocked', [source.id]);
                     };
                 }
                 place.cutBlock = () => {
@@ -210,16 +216,13 @@ export function attachScriptTransfer ({vm, workspace, ScratchBlocks, document, l
                     } finally {
                         Events.setGroup(group);
                     }
-                    if (token?.startsWith('cut-')) notify('cut', [block.id]);
+                    if (report?.wants('cut')) notify('cut', [block.id]);
                 };
             }
-            const notify = (action: string, ids: string[]) => {
-                if (disposed || target !== vm.editingTarget || !pane || pane.getAttribute('data-tw-layout-practice') !== token) return;
-                const view = pane.ownerDocument.defaultView;
-                if (view) pane.dispatchEvent(new view.CustomEvent('tw-plus-layout-action', {detail: {action, ids}}));
+            const notify = (action: TransferOperation, ids: string[]) => {
+                if (!disposed && target === vm.editingTarget && canUse()) report?.notify(action, ids);
             };
-            const practice = token?.startsWith('copyBelow-') || token?.startsWith('copyWhole-');
-            if (practice) place.copyBelow = perform => {
+            if (report?.wants('copyBelow')) place.copyBelow = perform => {
                 // The add-on copies synchronously to Blockly. Ignore stale XML and nested inputs.
                 const previous = ScratchBlocks.clipboardXml_;
                 perform();
@@ -237,7 +240,7 @@ export function attachScriptTransfer ({vm, workspace, ScratchBlocks, document, l
             items.push({text: menu.copyScript, enabled: true, _twPlusMenuRole: 'copyScript', twPlusMenuIcon: 'copy',
                 _twPlusMenuLabels: menu, _twPlusMenuBlock: place, callback: run(async () => {
                     const script = await copy(block);
-                    if (!practice) return;
+                    if (!report?.wants('copyWhole')) return;
                     // Follow only the root stack, excluding inputs and bundled definitions.
                     const byId = new Map(script.blocks.map(b => [b.id, b]));
                     const ids = [block.id];
