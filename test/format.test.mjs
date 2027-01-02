@@ -142,3 +142,27 @@ test('receipt import uses the VM-assigned IDs without selecting the destination'
     assert.equal(vm.editingTarget, sprite);
     assert.equal(vm.runtime.getEditingTarget(), sprite);
 });
+
+test('a variable creation failure reports installed IDs and never signals success', async t => {
+    const vm = await makeVM(t);
+    installBlockImportReceipts(vm, {sb3: require('scratch-vm/src/serialization/sb3.js'), newBlockIds: require('scratch-vm/src/util/new-block-ids.js')});
+    const sprite = source(vm);
+    const stage = vm.runtime.getTargetForStage();
+    const input = exportScript(vm, sprite, 'call');
+    const create = stage.createVariable.bind(stage);
+    let added;
+    stage.createVariable = (...args) => {
+        added = args[0];
+        create(...args);
+        throw new Error('variable write');
+    };
+    let committed = false;
+    await assert.rejects(importScriptWithReceipt(vm, stage, input, {onCommitted() {committed = true;}}), error => {
+        assert.equal(error.phase, 'partial');
+        assert.equal(error.retryable, false);
+        assert.deepEqual(error.variableIds, [added]);
+        assert.deepEqual(new Set(error.blockIds), new Set(Object.keys(stage.blocks._blocks)));
+        return true;
+    });
+    assert.equal(committed, false);
+});

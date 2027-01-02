@@ -93,3 +93,42 @@ test('an import reports one change of the project, with the modules a host passe
     sprite.blocks.createBlock(block('after failure', null, null));
     assert.strictEqual(changes, 3);
 });
+
+for (const step of ['before', 'second', 'update', 'callback', 'notice']) {
+    test(`reports durable IDs and restores glow after failure at ${step}`, async () => {
+        const vm = new VirtualMachine();
+        installBlockImportReceipts(vm, parts);
+        const target = new Sprite(null, vm.runtime).createClone();
+        vm.runtime.addTarget(target);
+        const container = target.blocks;
+        const before = container.forceNoGlow;
+        const create = container.createBlock.bind(container);
+        const cause = new Error(step);
+        let notices = 0, writes = 0, calls = 0;
+        container.createBlock = block => {
+            if (step === 'before') throw cause;
+            create(block);
+            if (++writes === 2 && step === 'second') throw cause;
+        };
+        container.updateTargetSpecificBlocks = () => { if (step === 'update') throw cause; };
+        vm.runtime.emitProjectChanged = () => { notices++; if (step === 'notice') throw cause; };
+        const input = ['a', 'b', 'c'].map(id => ({id, opcode: 'looks_show', parent: null, next: null,
+            topLevel: true, shadow: false, fields: {}, inputs: {}, x: 0, y: 0}));
+        const pending = vm.shareBlocksToTargetWithReceipt(input, target.id, {
+            onCommitted() { calls++; if (step === 'callback') throw cause; }
+        });
+        const completed = step === 'callback' || step === 'notice';
+        await assert.rejects(pending, error => {
+            if (step === 'before') return error === cause;
+            assert.equal(error.cause, cause);
+            assert.equal(error.phase, completed ? 'committed' : 'partial');
+            assert.equal(error.retryable, false);
+            assert.deepEqual(error.blockIds, container.getScripts());
+            assert.equal(error.blockIds.length, step === 'second' ? 2 : 3);
+            return true;
+        });
+        assert.equal(container.forceNoGlow, before);
+        assert.equal(notices, step === 'before' ? 0 : 1);
+        assert.equal(calls, completed ? 1 : 0);
+    });
+}

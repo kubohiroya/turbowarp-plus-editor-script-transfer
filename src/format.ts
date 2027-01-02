@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import {installBlockImportReceipts} from './import-receipt.js';
+import {BlockImportError, installBlockImportReceipts} from './import-receipt.js';
 import type {BlockField, JSONValue, BlockImportReceipt, ReceiptImportOptions, ScriptFile, ScriptImportOptions, TargetPort, VariableType, VMBlock, VMPort, VMVariable} from './types.js';
 import {extensionDependencies} from './extensions.js';
 import {queueTransfer} from './queue.js';
@@ -261,9 +261,18 @@ export function importScriptWithReceipt (vm: VMPort, target: TargetPort, input: 
                 return true;
             },
             onCommitted(receipt) {
-                installVariables(created);
-                options.onCommitted?.(receipt);
-                if (vm.editingTarget === target) vm.refreshWorkspace();
+                try {
+                    installVariables(created);
+                } catch (cause) {
+                    const installed = created.filter(item => own(item.owner.variables, item.id));
+                    throw new BlockImportError('partial', cause, receipt.blockIds, installed.map(item => item.id));
+                }
+                try {
+                    options.onCommitted?.(receipt);
+                    if (vm.editingTarget === target) vm.refreshWorkspace();
+                } catch (cause) {
+                    throw new BlockImportError('committed', cause, receipt.blockIds, created.map(item => item.id));
+                }
             }
         });
     });
