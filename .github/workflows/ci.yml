@@ -1,5 +1,11 @@
 name: Test
-on: [push, pull_request]
+on:
+  # PRs test the merge result. Do not also test the branch push for the same change.
+  push:
+    branches: [main]
+    tags: ['**']
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -10,7 +16,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm ci
+          cache: npm
+      - run: npm ci --ignore-scripts
       - run: npm test
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
+      - run: npx --no-install playwright install --with-deps --only-shell chromium
+      # npm test already built the library.
+      - run: node --test test/*.browser.mjs
